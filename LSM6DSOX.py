@@ -4,18 +4,18 @@ import time
 import struct
 import math
 
-gyro_sens = 0.070                                           # gyroscope sensitivity in dps/count
+GYRO_SENS = 0.070                                           # gyroscope sensitivity in dps/count
 
-accel_sens = 0.000488                                       # accelerometer sensitivity in g/count
+ACCEL_SENS = 0.000488                                       # accelerometer sensitivity in g/count
 
 def convert(raw):
-    gyro_x = raw[0] * gyro_sens
-    gyro_y = raw[1] * gyro_sens
-    gyro_z = raw[2] * gyro_sens
+    gyro_x = raw[0] * GYRO_SENS
+    gyro_y = raw[1] * GYRO_SENS
+    gyro_z = raw[2] * GYRO_SENS
 
-    accel_x = raw[3] * accel_sens
-    accel_y = raw[4] * accel_sens
-    accel_z = raw[5] * accel_sens
+    accel_x = raw[3] * ACCEL_SENS
+    accel_y = raw[4] * ACCEL_SENS
+    accel_z = raw[5] * ACCEL_SENS
     return gyro_x, gyro_y, gyro_z, accel_x, accel_y, accel_z
 
 i2c = I2C(1, scl = Pin(15), sda = Pin(14))                  # create I2C object
@@ -32,17 +32,18 @@ last_us = time.ticks_us()
 
 
 gyro_roll = 0
+gyro_pitch = 0
 
 DURATION_MS = 60000
 start_time = time.ticks_ms()
 
 roll_est = 0
+pitch_est = 0
 
-# 60 seconds print
+# 60 seconds loop condition
 #time.ticks_diff(time.ticks_ms(), start_time) < DURATION_MS:
 
 while True:
-
     status = i2c.readfrom_mem(0x6A, 0x1E, 1)                # reads the status register
 
     if status[0] & 0x03 == 0x03:
@@ -61,23 +62,28 @@ while True:
         # accel-only roll calculation
         accel_roll = math.degrees(math.atan2(accel_y, accel_z))
 
-        # gyro-only roll calculation
-        gyro_slice = gyro_x * dt
-        gyro_roll = gyro_roll + gyro_slice
+        # gyro integration and running roll
+        gyro_slc_r = gyro_x * dt
+        gyro_roll = gyro_roll + gyro_slc_r
 
-        # complementary filter  
-        gyro_ang = gyro_slice + roll_est
-        roll_est = 0.98 * gyro_ang + 0.02 * accel_roll
+        # roll complementary filter  
+        gyro_ang_r = gyro_slc_r + roll_est
+        roll_est = 0.98 * gyro_ang_r + 0.02 * accel_roll
 
+        # accel-only pitch calculation
+        yz_len = math.sqrt(accel_y**2 + accel_z**2)
+        accel_pitch = math.degrees(math.atan2(-accel_x, yz_len))
+
+        # gyro integration and running pitch
+        gyro_slc_p = gyro_y * dt
+        gyro_pitch = gyro_pitch + gyro_slc_p
+
+        # pitch complementary filter
+        gyro_ang_p = gyro_slc_p + pitch_est
+        pitch_est = 0.98 * gyro_ang_p + 0.02 * accel_pitch
 
         # live print
-        #print("\rgyro: {:+8.2f}  |  accel: {:+8.2f}  |  comp: {:+8.2f}".format(gyro_roll, accel_roll, roll_est), end="  ")
+        print("\rgyro_r: {:+8.2f}  |  accel_r: {:+8.2f}  |  gyro_p: {:+8.2f}  |  accel_p: {:+8.2f}  |  comp roll: {:+8.2f}  |  comp pitch: {:+8.2f}".format(gyro_roll, accel_roll, gyro_pitch, accel_pitch, roll_est, pitch_est), end="  ")
 
         # analysis print
-        print("{},{:.2f},{:.2f},{:.2f}".format(time.ticks_diff(time.ticks_ms(), start_time), gyro_roll, accel_roll, roll_est))
-
-
-
-
-
-
+        #print("{},{:.2f},{:.2f},{:.2f},{:.2f}".format(time.ticks_diff(time.ticks_ms(), start_time), gyro_roll, accel_roll, roll_est, pitch_est))
