@@ -18,5 +18,7 @@ A flight data logger for small vehicles like drones and model rockets. Will reco
 - SPI (microSD, planned)
 
 ## Status
-- BMP388 working
+- BMP388 and LSM6DSOX working
 - Prints altitude relative to startup initializiation, pressure, temperature
+- Prints rotation in degrees/second and acceleration in g (x, y, z)
+- Next up is complementary filter
