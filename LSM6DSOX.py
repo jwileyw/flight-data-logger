@@ -5,14 +5,12 @@ import struct
 import math
 
 GYRO_SENS = 0.070                                           # gyroscope sensitivity in dps/count
-
 ACCEL_SENS = 0.000488                                       # accelerometer sensitivity in g/count
 
 def convert(raw):
     gyro_x = raw[0] * GYRO_SENS
     gyro_y = raw[1] * GYRO_SENS
     gyro_z = raw[2] * GYRO_SENS
-
     accel_x = raw[3] * ACCEL_SENS
     accel_y = raw[4] * ACCEL_SENS
     accel_z = raw[5] * ACCEL_SENS
@@ -28,9 +26,6 @@ i2c.writeto_mem(0x6A, 0x11, b'\x4C')                        # writes into CTRL2_
 
 i2c.writeto_mem(0x6A, 0x10, b'\x44')                        # writes into CTRL1_XL register, ODR 104Hz, 16g full-scale acceleration
 
-last_us = time.ticks_us()
-
-
 gyro_roll = 0
 gyro_pitch = 0
 
@@ -39,12 +34,29 @@ start_time = time.ticks_ms()
 
 roll_est = 0
 pitch_est = 0
+yaw_est = 0
+
+bias_sum = 0
+
+g_bias_z = []
+
+# gyro z axis drift compensation
+while len(g_bias_z) < 100:
+    status = i2c.readfrom_mem(0x6A, 0x1E, 1)
+    if status[0] & 0x02 == 0x02:
+        g_bias_z_raw = i2c.readfrom_mem(0x6A, 0x26, 2)
+        bias, = struct.unpack('<h', g_bias_z_raw)
+        g_bias_z.append(bias)
+
+gz_bias = GYRO_SENS * sum(g_bias_z) / 100                               # z-axis gyroscope bias in dps
+
+last_us = time.ticks_us()
 
 # 60 seconds loop condition
 #time.ticks_diff(time.ticks_ms(), start_time) < DURATION_MS:
 
-while True:
-    status = i2c.readfrom_mem(0x6A, 0x1E, 1)                # reads the status register
+while time.ticks_diff(time.ticks_ms(), start_time) < DURATION_MS:
+    status = i2c.readfrom_mem(0x6A, 0x1E, 1)              
 
     if status[0] & 0x03 == 0x03:
 
@@ -82,8 +94,13 @@ while True:
         gyro_ang_p = gyro_slc_p + pitch_est
         pitch_est = 0.98 * gyro_ang_p + 0.02 * accel_pitch
 
+        # yaw
+        yaw_corr = gyro_z - gz_bias
+        yaw_slc = yaw_corr * dt
+        yaw_est = yaw_est + yaw_slc
+
         # live print
-        print("\rgyro_r: {:+8.2f}  |  accel_r: {:+8.2f}  |  gyro_p: {:+8.2f}  |  accel_p: {:+8.2f}  |  comp roll: {:+8.2f}  |  comp pitch: {:+8.2f}".format(gyro_roll, accel_roll, gyro_pitch, accel_pitch, roll_est, pitch_est), end="  ")
+        print("\rroll_g: {:+8.2f}  |  roll_a: {:+8.2f}  |  pitch_g: {:+8.2f}  |  pitch_a: {:+8.2f}  |  comp roll: {:+8.2f}  |  comp pitch: {:+8.2f}  |  yaw: {:8.2f}".format(gyro_roll, accel_roll, gyro_pitch, accel_pitch, roll_est, pitch_est, yaw_est), end="  ")
 
         # analysis print
-        #print("{},{:.2f},{:.2f},{:.2f},{:.2f}".format(time.ticks_diff(time.ticks_ms(), start_time), gyro_roll, accel_roll, roll_est, pitch_est))
+        #print("{},{:.2f},{:.2f},{:.2f},{:.2f},{:.2f}".format(time.ticks_diff(time.ticks_ms(), start_time), gyro_roll, accel_roll, roll_est, pitch_est, yaw_est))

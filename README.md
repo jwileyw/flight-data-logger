@@ -14,7 +14,7 @@ A flight data logger for small vehicles like drones and model rockets. Will reco
 
 ## Interfaces
 - I2C
-    - Bus details: I2C1 (BMP388 SDA GP14, SCL GP15) (LSM6DSOX planned)
+    - Bus details: I2C1 (BMP388 & LSM6DSOX: SDA GP14, SCL GP15)
 - SPI (microSD, planned)
 
 ## Status
