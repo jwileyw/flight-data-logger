@@ -20,5 +20,5 @@ A flight data logger for small vehicles like drones and model rockets. Will reco
 ## Status
 - BMP388 and LSM6DSOX working
 - Prints altitude relative to startup initializiation, pressure, temperature
-- Prints rotation in degrees/second and acceleration in g
 - IMU Complementary filter implemented for roll about x-axis, pitch about y-axis
+- Average gyro drift bias implemented for yaw estimate about z-axis
